@@ -349,7 +349,7 @@ public class BusinessGroupService : IBusinessGroupService
             .WhereIf(query.Type.HasValue, x => x.Type == query.Type!.Value)
             .WhereIf(!string.IsNullOrEmpty(search), x =>
                 (x.Title != null && x.Title.Like(searchTerm)) ||
-                x.Content.Like(searchTerm) ||
+                x.Content.LikeHtml(searchTerm) ||
                 (x.RefCode != null && x.RefCode.EqualsCode(searchTerm)))
             .Include(x => x.Author)
             .OrderByDescending(x => x.IsPinned)

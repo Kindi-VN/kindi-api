@@ -32,6 +32,34 @@ public class StringQueryExtensionsSqlTests
     }
 
     [Fact]
+    public void LikeHtml_bo_the_va_nbsp_truoc_khi_so()
+    {
+        using var context = CreatePostgresContext();
+
+        var sql = context.SocialPosts.Where(p => p.Content.LikeHtml("mã giảm")).ToQueryString();
+
+        _output.WriteLine(sql);
+
+        sql.Should().Contain("regexp_replace(", "phải bỏ thẻ HTML trong nội dung editor");
+        sql.Should().Contain("&nbsp;", "phải đổi &nbsp; thành dấu cách");
+        sql.Should().Contain("unaccent(", "vẫn bỏ dấu tiếng Việt");
+        sql.Should().Contain("strpos(", "vẫn là tìm chứa");
+    }
+
+    [Fact]
+    public void LikeHtml_bo_dau_va_khong_phan_biet_hoa_thuong_ngoai_truy_van()
+    {
+        const string html = "<p>Mã&nbsp;giảm&nbsp;giá:&nbsp;<strong>kindi10</strong></p>";
+        html.LikeHtml("mã giảm").Should().BeTrue("editor chèn &nbsp;/thẻ giữa các từ");
+        html.LikeHtml("ma giam").Should().BeTrue();
+        html.LikeHtml("MÃ GIẢM GIÁ").Should().BeTrue();
+        "<p>giảm</p><p>giá</p>".LikeHtml("giảm giá").Should().BeTrue("thẻ HTML ngăn cách cũng phải khớp");
+        html.LikeHtml("mã tăng").Should().BeFalse();
+        ((string?)null).LikeHtml("sua").Should().BeFalse();
+        html.LikeHtml(null).Should().BeTrue("không có từ khoá thì không lọc gì");
+    }
+
+    [Fact]
     public void EqualsCode_so_bang_dung_va_khong_dung_like()
     {
         using var context = CreatePostgresContext();

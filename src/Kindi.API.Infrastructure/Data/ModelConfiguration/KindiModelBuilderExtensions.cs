@@ -43,6 +43,11 @@ public static class KindiModelBuilderExtensions
                 new[] { typeof(string), typeof(string) })!)
             .HasTranslation(args => BuildLikeExpression(args));
 
+        // 5b) LikeHtml: như Like nhưng bỏ thẻ HTML + &nbsp; + gộp khoảng trắng trước khi so (cột nội dung editor).
+        modelBuilder.HasDbFunction(typeof(StringQueryExtensions).GetMethod(nameof(StringQueryExtensions.LikeHtml),
+                new[] { typeof(string), typeof(string) })!)
+            .HasTranslation(args => BuildLikeHtmlExpression(args));
+
         // 6) EqualsCode: mã so khớp ĐÚNG bằng dấu = (cột giữ nguyên nên index còn dùng được).
         modelBuilder.HasDbFunction(typeof(StringQueryExtensions).GetMethod(nameof(StringQueryExtensions.EqualsCode),
                 new[] { typeof(string), typeof(string) })!)
@@ -92,6 +97,41 @@ public static class KindiModelBuilderExtensions
     private static SqlExpression Unaccent(SqlExpression value, RelationalTypeMapping mapping)
         => new SqlFunctionExpression("unaccent", new[] { value },
             nullable: true, argumentsPropagateNullability: new[] { true }, type: typeof(string), typeMapping: mapping);
+
+    /// <summary>
+    /// Như <see cref="BuildLikeExpression"/> nhưng chuẩn hoá nội dung HTML trước khi so (bỏ thẻ, đổi
+    /// <c>&amp;nbsp;</c> thành dấu cách, gộp khoảng trắng) — editor chèn <c>&amp;nbsp;</c> giữa các từ nên so
+    /// nguyên văn HTML thì từ khoá nhiều từ ("mã giảm") không khớp.
+    /// </summary>
+    private static SqlExpression BuildLikeHtmlExpression(IReadOnlyList<SqlExpression> args)
+    {
+        var mapping = args[0].TypeMapping ?? new StringTypeMapping("text", System.Data.DbType.String, unicode: false);
+
+        var column = Lower(Unaccent(HtmlToText(args[0], mapping), mapping), mapping);
+        var keyword = Lower(Unaccent(HtmlToText(args[1], mapping), mapping), mapping);
+
+        var position = new SqlFunctionExpression("strpos", new SqlExpression[] { column, keyword },
+            nullable: true, argumentsPropagateNullability: new[] { true, true }, type: typeof(int), typeMapping: new IntTypeMapping("integer"));
+
+        return new SqlBinaryExpression(ExpressionType.GreaterThan, position,
+            new SqlConstantExpression(0, new IntTypeMapping("integer")), typeof(bool), mapping);
+    }
+
+    /// <summary><c>regexp_replace(regexp_replace(replace(x,'&amp;nbsp;',' '), '&lt;[^&gt;]*&gt;', ' ', 'g'), '\s+', ' ', 'g')</c></summary>
+    private static SqlExpression HtmlToText(SqlExpression value, RelationalTypeMapping mapping)
+    {
+        var nbsp = new SqlFunctionExpression("replace",
+            new SqlExpression[] { value, new SqlConstantExpression("&nbsp;", mapping), new SqlConstantExpression(" ", mapping) },
+            nullable: true, argumentsPropagateNullability: new[] { true, true, true }, type: typeof(string), typeMapping: mapping);
+
+        var noTags = new SqlFunctionExpression("regexp_replace",
+            new SqlExpression[] { nbsp, new SqlConstantExpression("<[^>]*>", mapping), new SqlConstantExpression(" ", mapping), new SqlConstantExpression("g", mapping) },
+            nullable: true, argumentsPropagateNullability: new[] { true, true, true, true }, type: typeof(string), typeMapping: mapping);
+
+        return new SqlFunctionExpression("regexp_replace",
+            new SqlExpression[] { noTags, new SqlConstantExpression("\\s+", mapping), new SqlConstantExpression(" ", mapping), new SqlConstantExpression("g", mapping) },
+            nullable: true, argumentsPropagateNullability: new[] { true, true, true, true }, type: typeof(string), typeMapping: mapping);
+    }
 
     private static SqlExpression Lower(SqlExpression value, RelationalTypeMapping mapping)
         => new SqlFunctionExpression("lower", new[] { value },
