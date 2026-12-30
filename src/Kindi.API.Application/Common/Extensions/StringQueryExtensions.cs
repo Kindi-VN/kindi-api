@@ -30,6 +30,23 @@ public static class StringQueryExtensions
                 .Contains(keyword.RemoveVietnameseSign(), StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
+    /// Tìm CHỨA từ khoá trong cột NỘI DUNG HTML (bài viết, bình luận): bỏ thẻ HTML, đổi <c>&amp;nbsp;</c>
+    /// thành dấu cách, gộp khoảng trắng rồi mới so — editor chèn <c>&amp;nbsp;</c>/thẻ giữa các từ nên so
+    /// nguyên văn HTML thì "mã giảm" không khớp "Mã&amp;nbsp;giảm". Cùng hành vi với <see cref="Like"/>.
+    /// </summary>
+    public static bool LikeHtml(this string? value, string? keyword)
+        => keyword is null
+            || (value is not null && HtmlToText(value).RemoveVietnameseSign()
+                .Contains(HtmlToText(keyword), StringComparison.OrdinalIgnoreCase));
+
+    private static string HtmlToText(string text)
+    {
+        var plain = System.Net.WebUtility.HtmlDecode(
+            System.Text.RegularExpressions.Regex.Replace(text.Replace("&nbsp;", " "), "<[^>]*>", " "));
+        return System.Text.RegularExpressions.Regex.Replace(plain.RemoveVietnameseSign(), @"\s+", " ").Trim();
+    }
+
+    /// <summary>
     /// So khớp ĐÚNG giá trị của một cột MÃ: từ khoá được chuẩn hoá hoa/thường ngay ở tham số nên cột giữ
     /// nguyên và index vẫn dùng được. Mã là duy nhất nên tìm một phần phải dùng <see cref="Like"/>.
     /// </summary>

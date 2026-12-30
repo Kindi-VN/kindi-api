@@ -80,10 +80,10 @@ public class SocialService : ISocialService
         {
             Expression<Func<SocialPost, bool>> searchPredicate = query.SearchField switch
             {
-                SocialPostSearchField.Content => p => p.Content.Like(keyword),
+                SocialPostSearchField.Content => p => p.Content.LikeHtml(keyword),
                 SocialPostSearchField.AuthorFullName => p => p.Author.FullName.Like(keyword),
                 SocialPostSearchField.AuthorUserCode => p => p.Author.UserCode != null && p.Author.UserCode.EqualsCode(keyword),
-                _ => p => p.Content.Like(keyword)
+                _ => p => p.Content.LikeHtml(keyword)
                     || p.Author.FullName.Like(keyword)
                     || (p.Author.UserCode != null && p.Author.UserCode.EqualsCode(keyword))
             };
